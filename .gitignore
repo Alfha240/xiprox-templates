@@ -1,0 +1,14 @@
+# never commit secrets or template images
+.env
+*.env
+r2env.sh
+*.secret
+*.key
+.buildpw
+.tplpw
+rclone.conf
+*.vma
+*.vma.zst
+*.qcow2
+*.iso
+*.log
