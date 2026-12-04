@@ -116,15 +116,14 @@ export RCLONE_CONFIG_R2_TYPE=s3 RCLONE_CONFIG_R2_PROVIDER=Cloudflare \
 rclone copyto r2:xiprox-templates/v1/restore-templates.sh /root/restore-templates.sh
 ```
 
-**Option B: clone this private repo**
+**Option B: download from GitHub (public repo)**
 
 ```bash
 apt-get install -y -qq git
-git clone https://<github-user>:<personal-access-token>@github.com/<github-user>/xiprox-templates.git /root/xiprox-templates
-cp /root/xiprox-templates/restore-templates.sh /root/
+curl -fsSL -o /root/restore-templates.sh   https://raw.githubusercontent.com/<github-user>/xiprox-templates/main/restore-templates.sh
 ```
 
-You need a fine-grained GitHub token with **Contents: Read** on this repo.
+No GitHub login is needed. The repo is public, but the template images stay in the private R2 bucket, so the R2 credentials from Step 2.1 are still required.
 
 ### 2.3 Run it
 
@@ -253,7 +252,7 @@ Run this after you change or rebuild a template on a node. Use the node that hol
 2. On that node, clone this repo and run the publish script:
 
 ```bash
-git clone https://<user>:<token>@github.com/<user>/xiprox-templates.git /root/xiprox-templates
+git clone https://github.com/<user>/xiprox-templates.git /root/xiprox-templates
 cd /root/xiprox-templates
 export R2_ENDPOINT=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=...   # read+write token
 bash scripts/publish-templates.sh v2
@@ -330,7 +329,7 @@ xiprox-templates/                          (private bucket)
 ## Security and licensing
 
 - **Keep the R2 bucket private.** Do not enable public access or an `r2.dev` URL.
-- **Keep this GitHub repo private.**
+- **This GitHub repo is public.** It contains only scripts and docs; anyone can read it, so review every change for secrets before you push.
 - **Never commit secrets.** That includes R2 keys, Proxmox API tokens, panel `.env` files and template build passwords. `.gitignore` blocks the most common ones.
 - Use **separate tokens**: read-only for installing, read+write only for publishing. Rotate them if they leak.
 - Template 9005 is a **Windows Server 2022 evaluation**. For production, each customer VM needs a valid Windows Server license, for example SPLA through your provider. Do not redistribute the image publicly.
