@@ -1,13 +1,12 @@
-﻿# xiProx OS Templates for Proxmox VE
+﻿# Proxmox VE Cloud-Init Templates
 
-Ready-made Linux and Windows VM templates for the **xiProx panel**, so you can set up a new Proxmox server with one command.
+Free, ready-made **Linux VM templates for Proxmox VE**. One command downloads them, verifies them and installs them as Proxmox templates. After that you can clone a new VM in seconds and set its user, password, SSH key and IP with Cloud-Init.
 
-The template images (about 7.7 GB) are kept in a private **Cloudflare R2** bucket. This repo holds the scripts and the instructions. Running `restore-templates.sh` on a new Proxmox node does four things:
+```bash
+curl -fsSL https://templates.baremont.in/install.sh | bash
+```
 
-1. Downloads every template from R2.
-2. Checks each file against its SHA-256 checksum.
-3. Restores templates **9000â€“9005** to the node's storage.
-4. Installs the Windows password hookscript.
+No account or key is needed. The images are hosted on Cloudflare.
 
 ---
 
@@ -15,41 +14,41 @@ The template images (about 7.7 GB) are kept in a private **Cloudflare R2** bucke
 
 - [Templates](#templates)
 - [Requirements](#requirements)
-- [Step 1: Create a read-only R2 token](#step-1-create-a-read-only-r2-token)
-- [Step 2: Install on a new Proxmox server](#step-2-install-on-a-new-proxmox-server)
-- [Step 3: Verify](#step-3-verify)
-- [Step 4: Add the node in the xiProx panel](#step-4-add-the-node-in-the-xiprox-panel)
+- [Install](#install)
+- [Create a VM from a template](#create-a-vm-from-a-template)
 - [Options](#options)
-- [Updating templates (publish a new version)](#updating-templates-publish-a-new-version)
-- [Repository layout](#repository-layout)
-- [R2 bucket layout](#r2-bucket-layout)
+- [Verify](#verify)
+- [Use with the xiProx panel](#use-with-the-xiprox-panel)
 - [Troubleshooting](#troubleshooting)
-- [Security and licensing](#security-and-licensing)
+- [For maintainers](#for-maintainers)
+- [Security](#security)
+- [Changelog](#changelog)
 
 ---
 
 ## Templates
 
-| VMID | Panel key | OS | Disk | Notes |
-|---|---|---|---|---|
-| 9000 | `ubuntu-2404` | Ubuntu 24.04 LTS | 3.5 GB | cloud-init, qemu-guest-agent, root login with password over SSH |
-| 9001 | `ubuntu-2204` | Ubuntu 22.04 LTS | 2.2 GB | same as 9000 |
-| 9002 | `debian-12` | Debian 12 | 3 GB | same as 9000 |
-| 9003 | `rocky-9` | Rocky Linux 9 | 10 GB | same as 9000, plus guest-exec allowed under SELinux |
-| 9004 | `alma-9` | AlmaLinux 9 | 10 GB | same as 9003 |
-| 9005 | `windows-2022` | Windows Server 2022 Datacenter (evaluation) | 32 GB | VirtIO drivers, QEMU guest agent, Cloudbase-Init, RDP enabled |
+| VMID | OS | Disk | Download |
+|---|---|---|---|
+| 9000 | Ubuntu 24.04 LTS | 3.5 GB | ~ 715 MB |
+| 9001 | Ubuntu 22.04 LTS | 2.2 GB | ~ 795 MB |
+| 9002 | Debian 12 | 3 GB | ~ 370 MB |
+| 9003 | Rocky Linux 9 | 10 GB | ~ 685 MB |
+| 9004 | AlmaLinux 9 | 10 GB | ~ 665 MB |
 
-All templates use cloud-init, so the panel can set the hostname, IP, gateway, DNS and password for each VM.
+Every template has the following:
 
-> **Windows plans need a disk of at least 40 GB.** Proxmox cannot shrink a disk. If a plan's disk is smaller than the template's 32 GB, deploying it fails with *"shrinking disks is not supported"*.
+- It is built from the **official cloud image** of its distribution.
+- **cloud-init** is installed. Proxmox's *Cloud-Init* tab sets the user, password, SSH keys, IP and DNS.
+- **qemu-guest-agent** is installed and enabled, so Proxmox shows the VM's IP and shutdown works properly.
+- **SSH login with a password is enabled**, so the password from the Cloud-Init tab works over SSH.
+- It is clean: there is **no root password, no SSH host keys, no authorized keys** and an empty `machine-id`. Every VM generates its own keys and its own ID on first boot.
+- It uses a VirtIO SCSI disk, a VirtIO network card and a serial console.
+- On Rocky and Alma, SELinux allows guest-agent commands.
 
-### How the Windows password works
-Cloudbase-Init ignores the Cloud-Init password that Proxmox sets, so a hookscript sets it instead.
+You can make the disk bigger when you create a VM. You cannot make it smaller than the template.
 
-- The hookscript is `/var/lib/vz/snippets/win-cipassword.sh`, and template 9005 already points to it.
-- After the VM starts, the hookscript waits for the QEMU guest agent.
-- It then sets the **Administrator** password to the value in the VM's Cloud-Init tab, using `qm guest passwd`.
-- When the panel resets the password and restarts the VM, the new password is applied the same way.
+> A Windows Server template is not included. Microsoft's license does not allow sharing Windows images publicly.
 
 ---
 
@@ -57,255 +56,140 @@ Cloudbase-Init ignores the Cloud-Init password that Proxmox sets, so a hookscrip
 
 | Item | Value |
 |---|---|
-| Proxmox VE | 8.x or 9.x (tested on 9.x) |
-| Access | `root` shell on the node (SSH or web console) |
-| Free disk on `/var/lib/vz` | **about 10 GB**, used during download and deleted when finished |
-| Free space on VM storage | about 70 GB thin-provisioned (actual use is much less) |
+| Proxmox VE | 8.x or 9.x |
+| Access | `root` shell on the node (SSH, or *Shell* in the web UI) |
+| Free space in `/var/lib/vz` | about 4 GB during the download. It is freed when the install finishes |
 | VM storage | `local-zfs` or `local-lvm` (auto-detected), or any storage you name |
-| Internet | outbound HTTPS to `*.r2.cloudflarestorage.com` |
-| VMIDs | 9000â€“9005 should be free. Any that already exist are **skipped, never overwritten** |
-
-If `rclone` is missing, the script installs it with `apt`.
+| VMIDs | 9000–9004. A VMID that is already in use is **skipped, never overwritten** |
 
 ---
 
-## Step 1: Create a read-only R2 token
+## Install
 
-Do this once and reuse the token on every new server.
-
-1. Open the Cloudflare dashboard and go to **R2 Object Storage â†’ Manage R2 API Tokens â†’ Create API token**.
-2. Set these options:
-   - **Permissions:** `Object Read only`
-   - **Specify bucket(s):** `xiprox-templates` only
-   - **TTL:** forever, or whatever you prefer
-3. Click **Create** and copy these three values:
-   - **Access Key ID**
-   - **Secret Access Key**
-   - **Endpoint** (`https://<account-id>.r2.cloudflarestorage.com`)
-
-Keep these values in your password manager. **Never commit them to this repo.**
-
----
-
-## Step 2: Install on a new Proxmox server
-
-Log in to the new Proxmox node as `root` with SSH or **Shell** in the web UI.
-
-### 2.1 Set the R2 credentials (for this shell session only)
+Run this on the Proxmox node as `root`:
 
 ```bash
-export R2_ENDPOINT="https://<account-id>.r2.cloudflarestorage.com"
-export R2_ACCESS_KEY_ID="<access key id>"
-export R2_SECRET_ACCESS_KEY="<secret access key>"
+curl -fsSL https://templates.baremont.in/install.sh | bash
 ```
 
-> Start the line with a space (`  export ...`) so the secret stays out of your shell history, or run `history -c` when you are done.
-
-### 2.2 Get the script
-
-Use either option.
-
-**Option A: download from R2 (no GitHub login needed)**
+To choose the storage yourself:
 
 ```bash
-apt-get update -qq && apt-get install -y -qq rclone
-export RCLONE_CONFIG_R2_TYPE=s3 RCLONE_CONFIG_R2_PROVIDER=Cloudflare \
-       RCLONE_CONFIG_R2_ENDPOINT="$R2_ENDPOINT" \
-       RCLONE_CONFIG_R2_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" \
-       RCLONE_CONFIG_R2_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY"
-rclone copyto r2:xiprox-templates/v1/restore-templates.sh /root/restore-templates.sh
+curl -fsSL https://templates.baremont.in/install.sh | bash -s -- local-lvm
 ```
 
-**Option B: download from GitHub (public repo)**
+If you prefer to read the script before you run it:
 
 ```bash
-apt-get install -y -qq git
-curl -fsSL -o /root/restore-templates.sh   https://raw.githubusercontent.com/Alfha240/xiprox-templates/main/restore-templates.sh
+curl -fsSL -o restore-templates.sh https://templates.baremont.in/restore-templates.sh
+less restore-templates.sh
+bash restore-templates.sh            # or: bash restore-templates.sh <storage>
 ```
 
-No GitHub login is needed. The repo is public, but the template images stay in the private R2 bucket, so the R2 credentials from Step 2.1 are still required.
+The script works in these steps:
 
-### 2.3 Run it
+1. It picks the storage (`local-zfs`, otherwise `local-lvm`).
+2. It reads `SHA256SUMS` and skips any VMID that already exists.
+3. It downloads the templates over HTTPS. Interrupted downloads resume.
+4. It checks every file against its **SHA-256 checksum**.
+5. It restores each template with `qmrestore` and then deletes the downloaded file.
 
-```bash
-bash /root/restore-templates.sh            # auto: local-zfs if present, else local-lvm
-# or choose the storage yourself:
-bash /root/restore-templates.sh local-lvm
-```
-
-The run takes about **2â€“15 minutes**, depending on network and disk speed (a test on a 1 Gbit node took 2 minutes). Example output:
+The install takes about 2–10 minutes. Example output:
 
 ```
-[12:58:01] target storage: local-zfs
-[12:58:01] downloading templates from r2:xiprox-templates/v1
+[13:10:55] target storage: local-zfs
+[13:10:55] source: https://templates.baremont.in/v1 (public)
+[13:10:56] downloading templates/vzdump-qemu-9000-....vma.zst
 ...
-[13:02:40] checking SHA256 sums
+[13:12:40] checking SHA256 sums
 templates/vzdump-qemu-9000-....vma.zst: OK
 ...
-[13:02:58] restoring 9000
-[13:03:20] restoring 9001
+[13:12:41] restoring 9000
 ...
-[13:06:10] done:
-      VMID NAME                 STATUS     MEM(MB)    BOOTDISK(GB) PID
-      9000 tpl-ubuntu-2404      stopped    1024              3.50 0
-      ...
-      9005 tpl-windows-2022     stopped    4096             32.00 0
-
-Panel node settings for this server:
-  VM Storage : local-zfs
-  Templates  : ubuntu-2404:9000, ubuntu-2204:9001, debian-12:9002, rocky-9:9003, alma-9:9004, windows-2022:9005
-```
-
-The downloaded files are deleted automatically when the run finishes.
-
-### 2.4 Clean up
-
-```bash
-rm -f /root/restore-templates.sh
-unset R2_ENDPOINT R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY ${!RCLONE_CONFIG_R2_@}
+[13:13:05] done:
+      VMID NAME                 STATUS     MEM(MiB)   BOOTDISK(GiB) PID
+      9000 tpl-ubuntu-2404      stopped    1024               3.50 0
+      9001 tpl-ubuntu-2204      stopped    1024               2.20 0
+      9002 tpl-debian-12        stopped    1024               3.00 0
+      9003 tpl-rocky-9          stopped    1024              10.00 0
+      9004 tpl-alma-9           stopped    1024              10.00 0
 ```
 
 ---
 
-## Step 3: Verify
+## Create a VM from a template
+
+**From the web UI:**
+
+1. Right-click a template and choose **Clone**. Pick **Mode: Full Clone**.
+2. Open the new VM and go to **Hardware → Hard Disk → Disk Action → Resize** to make the disk bigger.
+3. Go to **Cloud-Init** and set the user, password, SSH public key and IP config (for example `ip=dhcp`, or a static IP with a gateway).
+4. **Start** the VM.
+
+**From the shell** (VM 100, Debian 12, 2 cores, 2 GB RAM, 20 GB disk, static IP):
 
 ```bash
-qm list | awk 'NR==1 || ($1>=9000 && $1<=9005)'         # 6 templates
-for id in 9000 9001 9002 9003 9004 9005; do echo -n "$id: "; qm config $id | grep -c '^template: 1'; done
-ls -l /var/lib/vz/snippets/win-cipassword.sh            # hookscript present
-pvesm status | grep -E '^local '                        # 'local' storage active
-grep -A3 '^dir: local$' /etc/pve/storage.cfg            # content includes 'snippets'
+qm clone 9002 100 --name my-debian --full 1
+qm set 100 --cores 2 --memory 2048
+qm resize 100 scsi0 20G
+qm set 100 --ciuser root --cipassword 'Str0ng!Pass' \
+          --ipconfig0 ip=203.0.113.10/24,gw=203.0.113.1 --nameserver 1.1.1.1
+qm start 100
 ```
 
-**Quick test clone (optional):**
-
-```bash
-qm clone 9002 999 --name test-debian --full 0
-qm set 999 --ciuser root --cipassword 'Test@12345' --ipconfig0 ip=dhcp
-qm start 999 && sleep 60 && qm agent 999 ping && echo "guest agent OK"
-qm stop 999 && qm destroy 999 --purge
-```
-
----
-
-## Step 4: Add the node in the xiProx panel
-
-1. **Create an API token on the new node** (web UI â†’ *Datacenter â†’ Permissions â†’ API Tokens â†’ Add*):
-   - User: `root@pam`
-   - Token ID: `xiprox`
-   - **Privilege Separation: unchecked**
-   - Copy the secret. Proxmox shows it only once.
-2. **Add the node in the panel** (*Admin â†’ Nodes â†’ Add*):
-
-| Field | Value |
-|---|---|
-| Host / API URL | `https://<node-ip>:8006` |
-| Node name | from `hostname` on the node, e.g. `pve` |
-| API token | `root@pam!xiprox=<secret>` |
-| VM storage | what the script printed (`local-zfs` / `local-lvm`) |
-| Bridge | `vmbr0` (or your bridge) |
-| Templates | `ubuntu-2404:9000, ubuntu-2204:9001, debian-12:9002, rocky-9:9003, alma-9:9004, windows-2022:9005` |
-| Console FQDN | the domain only, **without** `https://` (e.g. `gold.example.com`) |
-
-3. Add the node's IP pool (IPs, gateway, netmask), then deploy a test VM from the panel.
+Use `--ipconfig0 ip=dhcp` if your network has DHCP. Add an SSH key with `--sshkeys ~/.ssh/id_ed25519.pub`.
 
 ---
 
 ## Options
 
-All options are environment variables set before `bash restore-templates.sh`.
+Set these as environment variables before the command, for example `ONLY="9000 9002" bash restore-templates.sh`.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `R2_ENDPOINT` | *(required)* | R2 S3 endpoint URL |
-| `R2_ACCESS_KEY_ID` | *(required)* | R2 access key |
-| `R2_SECRET_ACCESS_KEY` | *(required)* | R2 secret key |
-| `R2_BUCKET` | `xiprox-templates` | bucket name |
-| `R2_PREFIX` | `v1` | template version folder (`v1`, `v2`, â€¦) |
-| `VMID_OFFSET` | `0` | add this to every VMID. `VMID_OFFSET=800` restores to 9800â€“9805, which is useful for testing next to existing templates |
-| 1st argument | auto | target storage name |
+| 1st argument | auto | target storage (`local-zfs`, `local-lvm`, `ceph-pool`, …) |
+| `ONLY` | all | restore only these VMIDs, e.g. `ONLY="9000 9002"` |
+| `VMID_OFFSET` | `0` | add this to every VMID. `VMID_OFFSET=100` gives 9100–9104 |
+| `TEMPLATE_VERSION` | `v1` | which template version to download |
+| `TEMPLATE_URL` | `https://templates.baremont.in` | download server (for a mirror) |
 
 Examples:
 
 ```bash
-R2_PREFIX=v2 bash restore-templates.sh                 # install a newer template version
-VMID_OFFSET=800 bash restore-templates.sh local-lvm    # test restore to 9800-9805
+ONLY="9000" bash restore-templates.sh                   # only Ubuntu 24.04
+VMID_OFFSET=100 bash restore-templates.sh local-lvm     # use VMIDs 9100-9104
 ```
 
-### Replacing existing templates with a new version
-The script never overwrites a VMID that already exists. To replace a template:
+To replace a template with a newer version, first make sure no VM is a linked clone of it (`grep -l base-9000-disk /etc/pve/qemu-server/*.conf`). Then run:
 
 ```bash
-qm destroy 9000 --purge          # only if no VM is a linked clone of it!
-R2_PREFIX=v2 bash restore-templates.sh
+qm destroy 9000 --purge
+TEMPLATE_VERSION=v2 ONLY=9000 bash restore-templates.sh
 ```
-
-> Before you destroy a template, check for linked clones: `grep -l 'base-9000-disk' /etc/pve/qemu-server/*.conf`. The panel makes full clones by default, so usually there are none.
 
 ---
 
-## Updating templates (publish a new version)
-
-Run this after you change or rebuild a template on a node. Use the node that holds the "master" templates.
-
-1. Create an R2 token with **Object Read & Write** on `xiprox-templates`. Use it only for publishing.
-2. On that node, clone this repo and run the publish script:
+## Verify
 
 ```bash
-git clone https://github.com/Alfha240/xiprox-templates.git /root/xiprox-templates
-cd /root/xiprox-templates
-export R2_ENDPOINT=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=...   # read+write token
-bash scripts/publish-templates.sh v2
+qm list | awk 'NR==1 || ($1>=9000 && $1<=9004)'
+for id in 9000 9001 9002 9003 9004; do echo -n "$id template="; qm config $id | grep -c '^template: 1'; done
 ```
-
-The publish script does the following:
-
-- Checks that 9000â€“9005 are templates.
-- Backs them up with `vzdump` (zstd).
-- Writes `SHA256SUMS`.
-- Uploads everything to `r2:xiprox-templates/v2/` and verifies the upload with `rclone check`.
-- Refuses to overwrite a version folder that already exists, so old versions stay available.
-
-3. Change the `PREFIX` default in `restore-templates.sh` to `v2` and commit it. Also note the change in the changelog below.
-4. To save space, delete old versions from the R2 dashboard once no one needs them.
-
-### Changelog
-
-| Version | Date | Changes |
-|---|---|---|
-| `v1` | 2026-12-04 | First upload: Ubuntu 24.04/22.04, Debian 12, Rocky 9, Alma 9, Windows Server 2022. Linux templates include an empty `/etc/machine-id` fix so systemd-networkd works on clones. |
 
 ---
 
-## Repository layout
+## Use with the xiProx panel
 
-```
-xiprox-templates/
-â”œâ”€â”€ README.md                      this page
-â”œâ”€â”€ restore-templates.sh           install templates on a Proxmox node (from R2)
-â”œâ”€â”€ scripts/
-â”‚   â”œâ”€â”€ publish-templates.sh       back up templates and upload a new version to R2
-â”‚   â””â”€â”€ win-cipassword.sh          Windows Cloud-Init password hookscript (copy of the one in R2)
-â””â”€â”€ .gitignore
-```
+1. Create an API token on the node: **Datacenter → Permissions → API Tokens → Add**. Use user `root@pam`, token ID `xiprox`, and **uncheck Privilege Separation**.
+2. In the panel, go to **Admin → Nodes → Add** and fill in these fields:
 
-## R2 bucket layout
-
-```
-xiprox-templates/                          (private bucket)
-â””â”€â”€ v1/
-    â”œâ”€â”€ README.md
-    â”œâ”€â”€ restore-templates.sh
-    â”œâ”€â”€ SHA256SUMS                          checked on every restore
-    â”œâ”€â”€ snippets/win-cipassword.sh
-    â””â”€â”€ templates/
-        â”œâ”€â”€ vzdump-qemu-9000-....vma.zst    Ubuntu 24.04    ~ 715 MB
-        â”œâ”€â”€ vzdump-qemu-9001-....vma.zst    Ubuntu 22.04    ~ 795 MB
-        â”œâ”€â”€ vzdump-qemu-9002-....vma.zst    Debian 12       ~ 370 MB
-        â”œâ”€â”€ vzdump-qemu-9003-....vma.zst    Rocky 9         ~ 685 MB
-        â”œâ”€â”€ vzdump-qemu-9004-....vma.zst    Alma 9          ~ 665 MB
-        â””â”€â”€ vzdump-qemu-9005-....vma.zst    Windows 2022    ~ 4.5 GB
-```
+| Field | Value |
+|---|---|
+| API URL | `https://<node-ip>:8006` |
+| API token | `root@pam!xiprox=<secret>` |
+| VM storage | the storage the script used |
+| Templates | `ubuntu-2404:9000, ubuntu-2204:9001, debian-12:9002, rocky-9:9003, alma-9:9004` |
+| Console FQDN | your domain only, without `https://` |
 
 ---
 
@@ -313,24 +197,68 @@ xiprox-templates/                          (private bucket)
 
 | Problem | Fix |
 |---|---|
-| `set R2_ENDPOINT` / `set R2_ACCESS_KEY_ID` | The variables are not exported in this shell. Repeat Step 2.1. |
-| `AccessDenied` / `403` from rclone | The token is wrong, has expired, or is not allowed to read the `xiprox-templates` bucket. |
-| `SignatureDoesNotMatch` | The secret key was copied wrong, or the server clock is wrong. Run `timedatectl set-ntp true`. |
-| `sha256sum: WARNING: ... did NOT match` | The download is corrupted. Run the script again; it downloads again from the start. |
-| `no local-zfs or local-lvm storage` | Pass your storage name: `bash restore-templates.sh <storage>` (see `pvesm status`). |
-| `VMID 900X already exists - skipped` | That VMID is already in use. Remove it first or use `VMID_OFFSET`. |
-| `No space left on device` | `/var/lib/vz` needs about 10 GB free during the download. Free up space, or put the temporary download folder on another disk by changing `WORK` at the top of `restore-templates.sh`. |
-| Windows VM password does not change | Check that the hookscript exists, that `qm config <vmid>` shows `hookscript: local:snippets/win-cipassword.sh`, and that the guest agent is running (`qm agent <vmid> ping`). Look at `journalctl -t win-cipassword`. |
-| Linux clone has no network | Make sure the panel's IP, gateway and bridge are correct. The templates already include the machine-id fix. |
-| Panel deploy fails with *shrinking disks* | The plan's disk is smaller than the template (Windows is 32 GB). Use a plan with at least 40 GB. |
+| `cannot download .../SHA256SUMS` | The node cannot reach the internet or DNS. Check with `curl -I https://templates.baremont.in/install.sh`. |
+| `sha256sum: WARNING ... did NOT match` | The download is corrupted. Run the command again. |
+| `no local-zfs or local-lvm storage` | Pass a storage name: `... \| bash -s -- <storage>` (see `pvesm status`). |
+| `VMID 900X already exists - skipped` | That VMID is already in use. Use `VMID_OFFSET` or remove the old one first. |
+| `No space left on device` | Free some space in `/var/lib/vz`, or install one template at a time with `ONLY=`. |
+| VM has no network | Check the IP, gateway and bridge in the *Cloud-Init* and *Hardware* tabs, then click **Regenerate Image** in the Cloud-Init tab. |
+| Password login does not work | Set the password in the Cloud-Init tab **before the first boot**. For a VM that has already booted, change it and reboot. |
+| VM shows no IP in Proxmox | Turn on **Options → QEMU Guest Agent** for the VM. |
 
 ---
 
-## Security and licensing
+## For maintainers
 
-- **Keep the R2 bucket private.** Do not enable public access or an `r2.dev` URL.
-- **This GitHub repo is public.** It contains only scripts and docs; anyone can read it, so review every change for secrets before you push.
-- **Never commit secrets.** That includes R2 keys, Proxmox API tokens, panel `.env` files and template build passwords. `.gitignore` blocks the most common ones.
-- Use **separate tokens**: read-only for installing, read+write only for publishing. Rotate them if they leak.
-- Template 9005 is a **Windows Server 2022 evaluation**. For production, each customer VM needs a valid Windows Server license, for example SPLA through your provider. Do not redistribute the image publicly.
-- The Linux templates are built from the official cloud images of their distributions.
+The project uses two Cloudflare R2 buckets:
+
+| Bucket | Access | Content |
+|---|---|---|
+| `xiprox-templates-public` | public, via `templates.baremont.in` | `install.sh`, `restore-templates.sh`, `v1/SHA256SUMS`, `v1/templates/9000–9004` |
+| `xiprox-templates` | private, needs R2 keys | everything in the public bucket, plus Windows Server 2022 (9005) and its password hookscript |
+
+**To install from the private bucket** (on your own servers, including Windows), set R2 keys and the script switches to rclone automatically:
+
+```bash
+export R2_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
+export R2_ACCESS_KEY_ID=<read-only key>  R2_SECRET_ACCESS_KEY=<secret>
+bash restore-templates.sh
+```
+
+**To publish a new version** after you rebuild the templates on a node, use an R2 read+write token:
+
+```bash
+bash scripts/publish-templates.sh v2
+```
+
+This uploads to the private bucket. Then copy the Linux templates to the public bucket with the same rclone steps, upload a `SHA256SUMS` that lists only the public files, change the default version in `restore-templates.sh`, and add a line to the changelog.
+
+**Files in this repo:**
+
+```
+install.sh                    one-line installer (downloads restore-templates.sh and runs it)
+restore-templates.sh          download, verify and restore templates
+scripts/publish-templates.sh  back up templates and upload a new version to R2
+scripts/win-cipassword.sh     hookscript that applies the Cloud-Init password on Windows VMs
+```
+
+---
+
+## Security
+
+- Downloads use HTTPS, and **every file is checked against SHA-256** before it is restored.
+- The templates contain no passwords, no SSH keys and no host keys. Each VM generates its own on first boot.
+- Read the script before you run it if you prefer. The [Install](#install) section shows how.
+- Maintainers: never commit R2 keys, API tokens or build passwords. `.gitignore` blocks the most common ones.
+
+---
+
+## Changelog
+
+| Version | Date | Changes |
+|---|---|---|
+| `v1` | 2026-12-04 | First release: Ubuntu 24.04, Ubuntu 22.04, Debian 12, Rocky 9, AlmaLinux 9 |
+
+## License
+
+The scripts are under the MIT License. Each OS image is covered by the license of its distribution.
