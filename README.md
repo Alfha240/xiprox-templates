@@ -1,4 +1,4 @@
-# xiProx OS Templates for Proxmox VE
+﻿# xiProx OS Templates for Proxmox VE
 
 Ready-made Linux and Windows VM templates for the **xiProx panel**, so you can set up a new Proxmox server with one command.
 
@@ -6,7 +6,7 @@ The template images (about 7.7 GB) are kept in a private **Cloudflare R2** bucke
 
 1. Downloads every template from R2.
 2. Checks each file against its SHA-256 checksum.
-3. Restores templates **9000–9005** to the node's storage.
+3. Restores templates **9000â€“9005** to the node's storage.
 4. Installs the Windows password hookscript.
 
 ---
@@ -63,7 +63,7 @@ Cloudbase-Init ignores the Cloud-Init password that Proxmox sets, so a hookscrip
 | Free space on VM storage | about 70 GB thin-provisioned (actual use is much less) |
 | VM storage | `local-zfs` or `local-lvm` (auto-detected), or any storage you name |
 | Internet | outbound HTTPS to `*.r2.cloudflarestorage.com` |
-| VMIDs | 9000–9005 should be free. Any that already exist are **skipped, never overwritten** |
+| VMIDs | 9000â€“9005 should be free. Any that already exist are **skipped, never overwritten** |
 
 If `rclone` is missing, the script installs it with `apt`.
 
@@ -73,7 +73,7 @@ If `rclone` is missing, the script installs it with `apt`.
 
 Do this once and reuse the token on every new server.
 
-1. Open the Cloudflare dashboard and go to **R2 Object Storage → Manage R2 API Tokens → Create API token**.
+1. Open the Cloudflare dashboard and go to **R2 Object Storage â†’ Manage R2 API Tokens â†’ Create API token**.
 2. Set these options:
    - **Permissions:** `Object Read only`
    - **Specify bucket(s):** `xiprox-templates` only
@@ -120,7 +120,7 @@ rclone copyto r2:xiprox-templates/v1/restore-templates.sh /root/restore-template
 
 ```bash
 apt-get install -y -qq git
-curl -fsSL -o /root/restore-templates.sh   https://raw.githubusercontent.com/<github-user>/xiprox-templates/main/restore-templates.sh
+curl -fsSL -o /root/restore-templates.sh   https://raw.githubusercontent.com/Alfha240/xiprox-templates/main/restore-templates.sh
 ```
 
 No GitHub login is needed. The repo is public, but the template images stay in the private R2 bucket, so the R2 credentials from Step 2.1 are still required.
@@ -133,7 +133,7 @@ bash /root/restore-templates.sh            # auto: local-zfs if present, else lo
 bash /root/restore-templates.sh local-lvm
 ```
 
-The run takes about **2–15 minutes**, depending on network and disk speed (a test on a 1 Gbit node took 2 minutes). Example output:
+The run takes about **2â€“15 minutes**, depending on network and disk speed (a test on a 1 Gbit node took 2 minutes). Example output:
 
 ```
 [12:58:01] target storage: local-zfs
@@ -190,12 +190,12 @@ qm stop 999 && qm destroy 999 --purge
 
 ## Step 4: Add the node in the xiProx panel
 
-1. **Create an API token on the new node** (web UI → *Datacenter → Permissions → API Tokens → Add*):
+1. **Create an API token on the new node** (web UI â†’ *Datacenter â†’ Permissions â†’ API Tokens â†’ Add*):
    - User: `root@pam`
    - Token ID: `xiprox`
    - **Privilege Separation: unchecked**
    - Copy the secret. Proxmox shows it only once.
-2. **Add the node in the panel** (*Admin → Nodes → Add*):
+2. **Add the node in the panel** (*Admin â†’ Nodes â†’ Add*):
 
 | Field | Value |
 |---|---|
@@ -221,8 +221,8 @@ All options are environment variables set before `bash restore-templates.sh`.
 | `R2_ACCESS_KEY_ID` | *(required)* | R2 access key |
 | `R2_SECRET_ACCESS_KEY` | *(required)* | R2 secret key |
 | `R2_BUCKET` | `xiprox-templates` | bucket name |
-| `R2_PREFIX` | `v1` | template version folder (`v1`, `v2`, …) |
-| `VMID_OFFSET` | `0` | add this to every VMID. `VMID_OFFSET=800` restores to 9800–9805, which is useful for testing next to existing templates |
+| `R2_PREFIX` | `v1` | template version folder (`v1`, `v2`, â€¦) |
+| `VMID_OFFSET` | `0` | add this to every VMID. `VMID_OFFSET=800` restores to 9800â€“9805, which is useful for testing next to existing templates |
 | 1st argument | auto | target storage name |
 
 Examples:
@@ -252,7 +252,7 @@ Run this after you change or rebuild a template on a node. Use the node that hol
 2. On that node, clone this repo and run the publish script:
 
 ```bash
-git clone https://github.com/<user>/xiprox-templates.git /root/xiprox-templates
+git clone https://github.com/Alfha240/xiprox-templates.git /root/xiprox-templates
 cd /root/xiprox-templates
 export R2_ENDPOINT=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=...   # read+write token
 bash scripts/publish-templates.sh v2
@@ -260,7 +260,7 @@ bash scripts/publish-templates.sh v2
 
 The publish script does the following:
 
-- Checks that 9000–9005 are templates.
+- Checks that 9000â€“9005 are templates.
 - Backs them up with `vzdump` (zstd).
 - Writes `SHA256SUMS`.
 - Uploads everything to `r2:xiprox-templates/v2/` and verifies the upload with `rclone check`.
@@ -281,30 +281,30 @@ The publish script does the following:
 
 ```
 xiprox-templates/
-├── README.md                      this page
-├── restore-templates.sh           install templates on a Proxmox node (from R2)
-├── scripts/
-│   ├── publish-templates.sh       back up templates and upload a new version to R2
-│   └── win-cipassword.sh          Windows Cloud-Init password hookscript (copy of the one in R2)
-└── .gitignore
+â”œâ”€â”€ README.md                      this page
+â”œâ”€â”€ restore-templates.sh           install templates on a Proxmox node (from R2)
+â”œâ”€â”€ scripts/
+â”‚   â”œâ”€â”€ publish-templates.sh       back up templates and upload a new version to R2
+â”‚   â””â”€â”€ win-cipassword.sh          Windows Cloud-Init password hookscript (copy of the one in R2)
+â””â”€â”€ .gitignore
 ```
 
 ## R2 bucket layout
 
 ```
 xiprox-templates/                          (private bucket)
-└── v1/
-    ├── README.md
-    ├── restore-templates.sh
-    ├── SHA256SUMS                          checked on every restore
-    ├── snippets/win-cipassword.sh
-    └── templates/
-        ├── vzdump-qemu-9000-....vma.zst    Ubuntu 24.04    ~ 715 MB
-        ├── vzdump-qemu-9001-....vma.zst    Ubuntu 22.04    ~ 795 MB
-        ├── vzdump-qemu-9002-....vma.zst    Debian 12       ~ 370 MB
-        ├── vzdump-qemu-9003-....vma.zst    Rocky 9         ~ 685 MB
-        ├── vzdump-qemu-9004-....vma.zst    Alma 9          ~ 665 MB
-        └── vzdump-qemu-9005-....vma.zst    Windows 2022    ~ 4.5 GB
+â””â”€â”€ v1/
+    â”œâ”€â”€ README.md
+    â”œâ”€â”€ restore-templates.sh
+    â”œâ”€â”€ SHA256SUMS                          checked on every restore
+    â”œâ”€â”€ snippets/win-cipassword.sh
+    â””â”€â”€ templates/
+        â”œâ”€â”€ vzdump-qemu-9000-....vma.zst    Ubuntu 24.04    ~ 715 MB
+        â”œâ”€â”€ vzdump-qemu-9001-....vma.zst    Ubuntu 22.04    ~ 795 MB
+        â”œâ”€â”€ vzdump-qemu-9002-....vma.zst    Debian 12       ~ 370 MB
+        â”œâ”€â”€ vzdump-qemu-9003-....vma.zst    Rocky 9         ~ 685 MB
+        â”œâ”€â”€ vzdump-qemu-9004-....vma.zst    Alma 9          ~ 665 MB
+        â””â”€â”€ vzdump-qemu-9005-....vma.zst    Windows 2022    ~ 4.5 GB
 ```
 
 ---
